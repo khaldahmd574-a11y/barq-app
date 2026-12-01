@@ -62,7 +62,7 @@ def is_similar_text(text1: str, text2: str) -> bool:
     return ratio >= SIMILARITY_THRESHOLD
 
 # =========================================================
-# PURE AI SUPREME ENGINE (Gemini Flash عبر OpenRouter)
+# PURE AI SUPREME ENGINE (Gemini 2.5 Flash عبر OpenRouter)
 # =========================================================
 
 def analyze_intent_with_ai(text: str) -> bool:
@@ -115,11 +115,13 @@ def analyze_intent_with_ai(text: str) -> bool:
         }
         res = requests.post(url, headers=headers, json=payload, timeout=10)
         if res.status_code == 200:
-            answer = res.json()['choices'][0]['message']['content'].strip().upper()
-            print(f"🧠 [Gemini Flash Engine]: '{clean[:35]}...' -> {answer}", flush=True)
-            return "YES" in answer
+            data = res.json()
+            if data and 'choices' in data and len(data['choices']) > 0:
+                answer = data['choices'][0].get('message', {}).get('content', '').strip().upper()
+                print(f"🧠 [Gemini 2.5 Flash]: '{clean[:35]}...' -> {answer}", flush=True)
+                return "YES" in answer
     except Exception as e:
-        print(f"⚠️ خطأ في الاتصال بالذكاء الاصطناعي (Gemini): {e}", flush=True)
+        print(f"⚠️ خطأ في الاتصال بالذكاء الاصطناعي: {e}", flush=True)
 
     return False
 
@@ -234,11 +236,11 @@ async def process_live_message(userbot: Client, bot: Client, message: Message):
         print(f"⚠️ خطأ في معالجة الرسالة: {e}", flush=True)
 
 # =========================================================
-# TARGETED GROUP HISTORY SCANNER (Instant Capture)
+# TARGETED GROUP HISTORY SCANNER (Safe & Stable)
 # =========================================================
 
 async def direct_chat_history_scanner(userbot: Client, bot: Client):
-    await asyncio.sleep(3)
+    await asyncio.sleep(4)
     while True:
         try:
             async for dialog in userbot.get_dialogs(limit=80):
@@ -252,7 +254,7 @@ async def direct_chat_history_scanner(userbot: Client, bot: Client):
                             asyncio.create_task(process_live_message(userbot, bot, msg))
                     except Exception:
                         pass
-                    await asyncio.sleep(1.0)
+                    await asyncio.sleep(0.5)
             
             await asyncio.sleep(5.0)
         except Exception as e:
@@ -293,11 +295,11 @@ async def main():
         asyncio.create_task(process_live_message(client, bot, message))
 
     await userbot.start()
-    print("🚀 تم تشغيل النظام بنجاح مع الاستماع الفوري للرسائل الحية!", flush=True)
+    print("🚀 تم تشغيل النظام بنجاح مع نموذج Gemini 2.5 Flash للعمل بنسبة 100%!", flush=True)
 
     asyncio.create_task(direct_chat_history_scanner(userbot, bot))
 
-    asyncio.Event().wait()
+    await asyncio.Event().wait()
 
 if __name__ == "__main__":
     asyncio.run(main())
