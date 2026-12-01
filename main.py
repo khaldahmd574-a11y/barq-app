@@ -232,8 +232,8 @@ async def process_live_message(userbot: Client, bot: Client, message: Message):
                         )
                     except Exception:
                         pass
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"⚠️ خطأ في معالجة الرسالة: {e}", flush=True)
 
 # =========================================================
 # TARGETED GROUP HISTORY SCANNER (Safe Polling)
@@ -241,23 +241,33 @@ async def process_live_message(userbot: Client, bot: Client, message: Message):
 
 async def direct_chat_history_scanner(userbot: Client, bot: Client):
     await asyncio.sleep(2)
+    print("🔄 [Scanner]: جاري جلب القروبات النشطة...", flush=True)
     
     try:
         async for dialog in userbot.get_dialogs(limit=50):
             if dialog.chat and dialog.chat.type in [ChatType.GROUP, ChatType.SUPERGROUP]:
                 KNOWN_CHAT_IDS.add(dialog.chat.id)
-    except Exception:
-        pass
+        print(f"🎯 [Scanner]: تم العثور على {len(KNOWN_CHAT_IDS)} قروب للاستماع.", flush=True)
+    except Exception as e:
+        print(f"⚠️ [Scanner Dialogs Error]: {e}", flush=True)
 
     while True:
-        if KNOWN_CHAT_IDS:
-            for chat_id in list(KNOWN_CHAT_IDS):
-                try:
-                    async for msg in userbot.get_chat_history(chat_id=chat_id, limit=2):
-                        asyncio.create_task(process_live_message(userbot, bot, msg))
-                except Exception:
-                    continue
-                await asyncio.sleep(0.5)
+        try:
+            if KNOWN_CHAT_IDS:
+                for chat_id in list(KNOWN_CHAT_IDS):
+                    try:
+                        async for msg in userbot.get_chat_history(chat_id=chat_id, limit=2):
+                            asyncio.create_task(process_live_message(userbot, bot, msg))
+                    except Exception:
+                        continue
+                    await asyncio.sleep(0.5)
+            else:
+                async for dialog in userbot.get_dialogs(limit=30):
+                    if dialog.chat and dialog.chat.type in [ChatType.GROUP, ChatType.SUPERGROUP]:
+                        KNOWN_CHAT_IDS.add(dialog.chat.id)
+        except Exception as e:
+            print(f"⚠️ [Scanner Loop Error]: {e}", flush=True)
+            
         await asyncio.sleep(2.0)
 
 # =========================================================
@@ -294,7 +304,7 @@ async def main():
         asyncio.create_task(process_live_message(client, bot, message))
 
     await userbot.start()
-    print("🚀 تم تشغيل النظام بنجاح مع نموذج Gemini Flash للسرعة الفائقة!", flush=True)
+    print("🚀 تم تشغيل النظام بنجاح مع نموذج Gemini Flash وسحب القروبات النشطة!", flush=True)
 
     asyncio.create_task(direct_chat_history_scanner(userbot, bot))
 
