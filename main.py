@@ -74,14 +74,12 @@ def analyze_intent_with_ai(text: str) -> bool:
     if not re.search(r'[\u0600-\u06FFa-zA-Z]', clean):
         return False
 
-    # استبعاد التحيات البحتة القصيرة
     if clean.lower() in ["سلام", "السلام عليكم", "مرحبا", "هلا", "صباح الخير", "مساء الخير", "الو"]:
         return False
 
     if not OPENROUTER_API_KEY:
         return False
 
-    # 🧠 توجيه ذكي وشامل للذكاء الاصطناعي ليفهم كل شيء بوعي مطلق
     prompt = f"""أنت عقل ذكاء اصطناعي خارق وواعي تماماً، ومختص حصرياً بتحليل نية الرسائل في قروبات التوصيل والمشاوير والمناديب بمنطقة جازان بالمملكة العربية السعودية.
 
 مهمتك الجوهرية هي قراءة الرسالة التالية وتحديد هدف الكاتب بدقة مطلقة:
@@ -110,7 +108,7 @@ def analyze_intent_with_ai(text: str) -> bool:
 
     try:
         payload = {
-            "model": "google/gemini-2.5-flash",  # نموذج جميناي فلاش السريع عبر OpenRouter
+            "model": "google/gemini-2.5-flash",
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0,
             "max_tokens": 2
@@ -236,39 +234,32 @@ async def process_live_message(userbot: Client, bot: Client, message: Message):
         print(f"⚠️ خطأ في معالجة الرسالة: {e}", flush=True)
 
 # =========================================================
-# TARGETED GROUP HISTORY SCANNER (Safe Polling)
+# TARGETED GROUP HISTORY SCANNER (Auto-Healing Loop)
 # =========================================================
 
 async def direct_chat_history_scanner(userbot: Client, bot: Client):
-    await asyncio.sleep(2)
-    print("🔄 [Scanner]: جاري جلب القروبات النشطة...", flush=True)
-    
-    try:
-        async for dialog in userbot.get_dialogs(limit=50):
-            if dialog.chat and dialog.chat.type in [ChatType.GROUP, ChatType.SUPERGROUP]:
-                KNOWN_CHAT_IDS.add(dialog.chat.id)
-        print(f"🎯 [Scanner]: تم العثور على {len(KNOWN_CHAT_IDS)} قروب للاستماع.", flush=True)
-    except Exception as e:
-        print(f"⚠️ [Scanner Dialogs Error]: {e}", flush=True)
-
+    await asyncio.sleep(3)
     while True:
         try:
-            if KNOWN_CHAT_IDS:
-                for chat_id in list(KNOWN_CHAT_IDS):
-                    try:
-                        async for msg in userbot.get_chat_history(chat_id=chat_id, limit=2):
-                            asyncio.create_task(process_live_message(userbot, bot, msg))
-                    except Exception:
-                        continue
-                    await asyncio.sleep(0.5)
-            else:
-                async for dialog in userbot.get_dialogs(limit=30):
-                    if dialog.chat and dialog.chat.type in [ChatType.GROUP, ChatType.SUPERGROUP]:
-                        KNOWN_CHAT_IDS.add(dialog.chat.id)
+            print("🔄 [Scanner]: جاري تحديث وفحص القروبات النشطة...", flush=True)
+            async for dialog in userbot.get_dialogs(limit=60):
+                if dialog.chat and dialog.chat.type in [ChatType.GROUP, ChatType.SUPERGROUP]:
+                    KNOWN_CHAT_IDS.add(dialog.chat.id)
+            print(f"🎯 [Scanner]: العدد الإجمالي للقروبات قيد الاستماع: {len(KNOWN_CHAT_IDS)}", flush=True)
+
+            while True:
+                if KNOWN_CHAT_IDS:
+                    for chat_id in list(KNOWN_CHAT_IDS):
+                        try:
+                            async for msg in userbot.get_chat_history(chat_id=chat_id, limit=2):
+                                asyncio.create_task(process_live_message(userbot, bot, msg))
+                        except Exception:
+                            continue
+                        await asyncio.sleep(0.3)
+                await asyncio.sleep(5.0)
         except Exception as e:
-            print(f"⚠️ [Scanner Loop Error]: {e}", flush=True)
-            
-        await asyncio.sleep(2.0)
+            print(f"⚠️ [Scanner Recovery Error]: {e}, جاري إعادة محاولة الاتصال...", flush=True)
+            await asyncio.sleep(5.0)
 
 # =========================================================
 # MAIN ENTRYPOINT
@@ -304,7 +295,7 @@ async def main():
         asyncio.create_task(process_live_message(client, bot, message))
 
     await userbot.start()
-    print("🚀 تم تشغيل النظام بنجاح مع نموذج Gemini Flash وسحب القروبات النشطة!", flush=True)
+    print("🚀 تم تشغيل النظام بنجاح مع نظام الاستشفاء التلقائي للقروبات!", flush=True)
 
     asyncio.create_task(direct_chat_history_scanner(userbot, bot))
 
