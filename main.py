@@ -62,7 +62,7 @@ def is_similar_text(text1: str, text2: str) -> bool:
     return ratio >= SIMILARITY_THRESHOLD
 
 # =========================================================
-# PURE AI SUPREME ENGINE (Gemini 2.5 Flash عبر OpenRouter)
+# PURE AI SUPREME ENGINE (Gemini Flash عبر OpenRouter)
 # =========================================================
 
 def analyze_intent_with_ai(text: str) -> bool:
@@ -74,12 +74,14 @@ def analyze_intent_with_ai(text: str) -> bool:
     if not re.search(r'[\u0600-\u06FFa-zA-Z]', clean):
         return False
 
+    # استبعاد التحيات البحتة القصيرة
     if clean.lower() in ["سلام", "السلام عليكم", "مرحبا", "هلا", "صباح الخير", "مساء الخير", "الو"]:
         return False
 
     if not OPENROUTER_API_KEY:
         return False
 
+    # 🧠 توجيه ذكي وشامل للذكاء الاصطناعي ليفهم كل شيء بوعي مطلق
     prompt = f"""أنت عقل ذكاء اصطناعي خارق وواعي تماماً، ومختص حصرياً بتحليل نية الرسائل في قروبات التوصيل والمشاوير والمناديب بمنطقة جازان بالمملكة العربية السعودية.
 
 مهمتك الجوهرية هي قراءة الرسالة التالية وتحديد هدف الكاتب بدقة مطلقة:
@@ -108,7 +110,7 @@ def analyze_intent_with_ai(text: str) -> bool:
 
     try:
         payload = {
-            "model": "google/gemini-2.5-flash",
+            "model": "google/gemini-2.5-flash",  # نموذج جميناي فلاش السريع عبر OpenRouter
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0,
             "max_tokens": 2
@@ -118,10 +120,10 @@ def analyze_intent_with_ai(text: str) -> bool:
             data = res.json()
             if data and 'choices' in data and len(data['choices']) > 0:
                 answer = data['choices'][0].get('message', {}).get('content', '').strip().upper()
-                print(f"🧠 [Gemini 2.5 Flash]: '{clean[:35]}...' -> {answer}", flush=True)
+                print(f"🧠 [Gemini Flash Engine]: '{clean[:35]}...' -> {answer}", flush=True)
                 return "YES" in answer
     except Exception as e:
-        print(f"⚠️ خطأ في الاتصال بالذكاء الاصطناعي: {e}", flush=True)
+        print(f"⚠️ خطأ في الاتصال بالذكاء الاصطناعي (Gemini): {e}", flush=True)
 
     return False
 
@@ -236,11 +238,11 @@ async def process_live_message(userbot: Client, bot: Client, message: Message):
         print(f"⚠️ خطأ في معالجة الرسالة: {e}", flush=True)
 
 # =========================================================
-# TARGETED GROUP HISTORY SCANNER (Safe & Stable)
+# TARGETED GROUP HISTORY SCANNER (Safe Polling)
 # =========================================================
 
 async def direct_chat_history_scanner(userbot: Client, bot: Client):
-    await asyncio.sleep(4)
+    await asyncio.sleep(3)
     while True:
         try:
             async for dialog in userbot.get_dialogs(limit=80):
@@ -250,7 +252,7 @@ async def direct_chat_history_scanner(userbot: Client, bot: Client):
             if KNOWN_CHAT_IDS:
                 for chat_id in list(KNOWN_CHAT_IDS):
                     try:
-                        async for msg in userbot.get_chat_history(chat_id=chat_id, limit=1):
+                        async for msg in userbot.get_chat_history(chat_id=chat_id, limit=2):
                             asyncio.create_task(process_live_message(userbot, bot, msg))
                     except Exception:
                         pass
@@ -295,11 +297,10 @@ async def main():
         asyncio.create_task(process_live_message(client, bot, message))
 
     await userbot.start()
-    print("🚀 تم تشغيل النظام بنجاح مع نموذج Gemini 2.5 Flash للعمل بنسبة 100%!", flush=True)
+    print("🚀 تم تشغيل النظام بنجاح مع نموذج Gemini Flash للسرعة الفائقة!", flush=True)
 
     asyncio.create_task(direct_chat_history_scanner(userbot, bot))
 
-    # تم تصحيح سطر الانتظار هنا ليبقى البوت متصلاً وشغالاً للأبد
     await asyncio.Future()
 
 if __name__ == "__main__":
