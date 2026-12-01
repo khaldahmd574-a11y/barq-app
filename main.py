@@ -41,7 +41,7 @@ API_HASH = os.environ.get("TELEGRAM_API_HASH", "1deec8393ce5aa05c54c0c7e280377d4
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
 
-TARGET_USERS = ["abood1317"]
+TARGET_USERS = ["abood1317", "Waaaaaaa33", "shaybq", "Ndhhyfvvjkcd", "fs_990", "Khaid3333", "let_f6", "anas14440", "sadek2030"]
 
 PROCESSED_KEYS = set()
 KNOWN_CHAT_IDS = set()
@@ -74,12 +74,14 @@ def analyze_intent_with_ai(text: str) -> bool:
     if not re.search(r'[\u0600-\u06FFa-zA-Z]', clean):
         return False
 
+    # استبعاد التحيات البحتة القصيرة
     if clean.lower() in ["سلام", "السلام عليكم", "مرحبا", "هلا", "صباح الخير", "مساء الخير", "الو"]:
         return False
 
     if not OPENROUTER_API_KEY:
         return False
 
+    # 🧠 توجيه ذكي وشامل للذكاء الاصطناعي ليفهم كل شيء بوعي مطلق
     prompt = f"""أنت عقل ذكاء اصطناعي خارق وواعي تماماً، ومختص حصرياً بتحليل نية الرسائل في قروبات التوصيل والمشاوير والمناديب بمنطقة جازان بالمملكة العربية السعودية.
 
 مهمتك الجوهرية هي قراءة الرسالة التالية وتحديد هدف الكاتب بدقة مطلقة:
@@ -108,7 +110,7 @@ def analyze_intent_with_ai(text: str) -> bool:
 
     try:
         payload = {
-            "model": "google/gemini-2.5-flash",
+            "model": "google/gemini-2.5-flash",  # نموذج جميناي فلاش السريع عبر OpenRouter
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0,
             "max_tokens": 2
@@ -230,34 +232,33 @@ async def process_live_message(userbot: Client, bot: Client, message: Message):
                         )
                     except Exception:
                         pass
-    except Exception as e:
-        print(f"⚠️ خطأ في معالجة الرسالة: {e}", flush=True)
+    except Exception:
+        pass
 
 # =========================================================
-# TARGETED GROUP HISTORY SCANNER (Instant Capture)
+# TARGETED GROUP HISTORY SCANNER (Safe Polling)
 # =========================================================
 
 async def direct_chat_history_scanner(userbot: Client, bot: Client):
-    await asyncio.sleep(3)
+    await asyncio.sleep(2)
+    
+    try:
+        async for dialog in userbot.get_dialogs(limit=50):
+            if dialog.chat and dialog.chat.type in [ChatType.GROUP, ChatType.SUPERGROUP]:
+                KNOWN_CHAT_IDS.add(dialog.chat.id)
+    except Exception:
+        pass
+
     while True:
-        try:
-            async for dialog in userbot.get_dialogs(limit=80):
-                if dialog.chat and dialog.chat.type in [ChatType.GROUP, ChatType.SUPERGROUP]:
-                    KNOWN_CHAT_IDS.add(dialog.chat.id)
-            
-            if KNOWN_CHAT_IDS:
-                for chat_id in list(KNOWN_CHAT_IDS):
-                    try:
-                        async for msg in userbot.get_chat_history(chat_id=chat_id, limit=1):
-                            asyncio.create_task(process_live_message(userbot, bot, msg))
-                    except Exception:
-                        pass
-                    await asyncio.sleep(1.0)
-            
-            await asyncio.sleep(5.0)
-        except Exception as e:
-            print(f"⚠️ [Scanner Error]: {e}", flush=True)
-            await asyncio.sleep(5.0)
+        if KNOWN_CHAT_IDS:
+            for chat_id in list(KNOWN_CHAT_IDS):
+                try:
+                    async for msg in userbot.get_chat_history(chat_id=chat_id, limit=2):
+                        asyncio.create_task(process_live_message(userbot, bot, msg))
+                except Exception:
+                    continue
+                await asyncio.sleep(0.5)
+        await asyncio.sleep(2.0)
 
 # =========================================================
 # MAIN ENTRYPOINT
@@ -293,11 +294,11 @@ async def main():
         asyncio.create_task(process_live_message(client, bot, message))
 
     await userbot.start()
-    print("🚀 تم تشغيل النظام بنجاح مع الاستماع الفوري للرسائل الحية!", flush=True)
+    print("🚀 تم تشغيل النظام بنجاح مع نموذج Gemini Flash للسرعة الفائقة!", flush=True)
 
     asyncio.create_task(direct_chat_history_scanner(userbot, bot))
 
-    asyncio.Event().wait()
+    await asyncio.Event().wait()
 
 if __name__ == "__main__":
     asyncio.run(main())
