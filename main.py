@@ -299,7 +299,8 @@ async def main():
 
     asyncio.create_task(direct_chat_history_scanner(userbot, bot))
 
-    await asyncio.Event().wait()
+    # تم تصحيح سطر الانتظار هنا ليبقى البوت متصلاً وشغالاً للأبد
+    await asyncio.Future()
 
 if __name__ == "__main__":
     asyncio.run(main())
