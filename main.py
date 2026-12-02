@@ -4,7 +4,6 @@ import time
 import asyncio
 import hashlib
 import requests
-from difflib import SequenceMatcher
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import threading
 from hydrogram import Client
@@ -20,7 +19,7 @@ class DummyServer(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-type", "text/plain; charset=utf-8")
         self.end_headers()
-        self.wfile.write(b"Barq Pure AI Supreme Engine Active!")
+        self.wfile.write(b"Barq Supreme Engine Active!")
 
     def do_HEAD(self):
         self.send_response(200)
@@ -44,63 +43,24 @@ OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
 TARGET_USERS = ["abood1317"]
 
 PROCESSED_KEYS = set()
-KNOWN_CHAT_IDS = set()
-
-USER_REQUEST_HISTORY = {} 
-MIN_TIME_BETWEEN_REPEATS = 600   # 10 دقائق بالثواني
-SIMILARITY_THRESHOLD = 0.65       # نسبة التشابه النصي
 
 # =========================================================
-# HELPER: SMART TEXT SIMILARITY
-# =========================================================
-
-def is_similar_text(text1: str, text2: str) -> bool:
-    clean1 = re.sub(r'[^\w\s]', '', text1.lower()).strip()
-    clean2 = re.sub(r'[^\w\s]', '', text2.lower()).strip()
-    
-    ratio = SequenceMatcher(None, clean1, clean2).ratio()
-    return ratio >= SIMILARITY_THRESHOLD
-
-# =========================================================
-# PURE AI SUPREME ENGINE (Gemini Flash عبر OpenRouter)
+# PURE AI SUPREME ENGINE (Gemini 2.5 Flash)
 # =========================================================
 
 def analyze_intent_with_ai(text: str) -> bool:
     clean = text.strip()
-    
     if not clean or len(clean) < 3:
-        return False
-
-    if not re.search(r'[\u0600-\u06FFa-zA-Z]', clean):
-        return False
-
-    # استبعاد التحيات البحتة القصيرة
-    if clean.lower() in ["سلام", "السلام عليكم", "مرحبا", "هلا", "صباح الخير", "مساء الخير", "الو"]:
         return False
 
     if not OPENROUTER_API_KEY:
         return False
 
-    # 🧠 توجيه ذكي وشامل للذكاء الاصطناعي ليفهم كل شيء بوعي مطلق
-    prompt = f"""أنت عقل ذكاء اصطناعي خارق وواعي تماماً، ومختص حصرياً بتحليل نية الرسائل في قروبات التوصيل والمشاوير والمناديب بمنطقة جازان بالمملكة العربية السعودية.
+    prompt = f"""أنت عقل ذكاء اصطناعي ومختص بتحليل رسائل قروبات التوصيل والمشاوير في جازان. 
+اقرأ الرسالة التالية، وأجب بـ (YES) إذا كانت طلب توصيل أو بحث عن مشوار من زبون، وأجب بـ (NO) لأي إعلان سائق أو غيره:
 
-مهمتك الجوهرية هي قراءة الرسالة التالية وتحديد هدف الكاتب بدقة مطلقة:
-
-[اقبل الرسالة وأجب بـ (YES) فقط في هذه الحالة:]
-- إذا كان الكاتب زبوناً أو عميلاً حقيقياً يبحث عن توصيلة، مشوار، نقل، أو مندوب لنفسه أو لأحد معارفه.
-- إذا كان الكاتب يسأل أو يستفسر عن توفر شخص، سائق، أو مندوب في أي مدينة أو قرية في جازان (مثل: "من فاضي في ضمد", "احد موجود في إسكان الحصمة ابغا مشوار", "معقوله مافي سواق دوام").
-- أي طلب أو استفسار بريء يبحث عن خدمة نقل أياً كانت طريقته أو لهجته أو حتى لو وجد فيه خطأ إملائي بسيط.
-
-[ارفض الرسالة وأجب بـ (NO) في أي حالة أخرى، مثل:]
-- إعلانات السائقين الذين يعرضون خدماتهم أو رحلاتهم أو أرقام جوالاتهم (مثل: "طالع من جيزان لصامطة", "فاضي في أبوعريش").
-- قوائم الثقة، أسماء الكباتن المعتمدين، أو تنبيهات وإرشادات الإدارة.
-- التحذيرات الأمنية، رسائل إبراء الذمة، أو التنبيهات ضد النصب وتحويل العربون.
-- الإعلانات التجارية، القروض، السلف (تمارا، تابي، إمكان), الخدمات الطلابية، حل الواجبات، والسطحات.
-
-الرسالة المراد تحليلها بعمق:
-"{clean}"
-
-الجواب كلمة واحدة فقط لا غير (YES) أو (NO):"""
+الرسالة: "{clean}"
+الجواب (YES أو NO فقط):"""
 
     url = "https://openrouter.ai/api/v1/chat/completions"
     headers = {
@@ -110,7 +70,7 @@ def analyze_intent_with_ai(text: str) -> bool:
 
     try:
         payload = {
-            "model": "google/gemini-2.5-flash",  # نموذج جميناي فلاش السريع عبر OpenRouter
+            "model": "google/gemini-2.5-flash",
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0,
             "max_tokens": 2
@@ -118,150 +78,54 @@ def analyze_intent_with_ai(text: str) -> bool:
         res = requests.post(url, headers=headers, json=payload, timeout=10)
         if res.status_code == 200:
             data = res.json()
-            if data and 'choices' in data and len(data['choices']) > 0:
-                answer = data['choices'][0].get('message', {}).get('content', '').strip().upper()
-                print(f"🧠 [Gemini Flash Engine]: '{clean[:35]}...' -> {answer}", flush=True)
-                return "YES" in answer
+            answer = data['choices'][0]['message']['content'].strip().upper()
+            return "YES" in answer
     except Exception as e:
-        print(f"⚠️ خطأ في الاتصال بالذكاء الاصطناعي (Gemini): {e}", flush=True)
+        print(f"AI Error: {e}", flush=True)
 
     return False
 
 # =========================================================
-# MESSAGE PROCESSOR
+# MESSAGE LISTENER
 # =========================================================
 
-async def process_live_message(userbot: Client, bot: Client, message: Message):
+async def process_message(userbot: Client, bot: Client, message: Message):
     try:
-        if not message or not message.id or not message.chat:
-            return
-
-        if message.chat.type == ChatType.PRIVATE:
-            return
-
-        if message.chat.type in [ChatType.GROUP, ChatType.SUPERGROUP]:
-            KNOWN_CHAT_IDS.add(message.chat.id)
-
-        if message.reply_to_message_id or message.reply_to_message:
+        if not message or not message.text or message.chat.type == ChatType.PRIVATE:
             return
 
         if message.from_user and message.from_user.is_self:
             return
 
-        raw_text = message.text or message.caption or ""
-        clean_text = raw_text.strip()
-        
-        if len(clean_text) < 3:
-            return
-
+        clean_text = message.text.strip()
         msg_key = f"{message.chat.id}_{message.id}"
-        text_hash = hashlib.md5(clean_text.encode('utf-8')).hexdigest()
         
-        if msg_key in PROCESSED_KEYS or text_hash in PROCESSED_KEYS:
+        if msg_key in PROCESSED_KEYS:
             return
-
-        current_time = time.time()
-        user_id = message.from_user.id if message.from_user else None
-
-        if user_id and user_id in USER_REQUEST_HISTORY:
-            user_history = USER_REQUEST_HISTORY[user_id]
-
-            for past_request in user_history:
-                if is_similar_text(clean_text, past_request['text']):
-                    time_diff = current_time - past_request['time']
-                    
-                    if time_diff < MIN_TIME_BETWEEN_REPEATS:
-                        return
-
         PROCESSED_KEYS.add(msg_key)
-        PROCESSED_KEYS.add(text_hash)
-
-        if len(PROCESSED_KEYS) > 10000:
-            PROCESSED_KEYS.clear()
 
         loop = asyncio.get_running_loop()
-        is_client_request = await loop.run_in_executor(None, analyze_intent_with_ai, clean_text)
+        is_valid = await loop.run_in_executor(None, analyze_intent_with_ai, clean_text)
 
-        if is_client_request:
-            if user_id:
-                if user_id not in USER_REQUEST_HISTORY:
-                    USER_REQUEST_HISTORY[user_id] = []
-                USER_REQUEST_HISTORY[user_id].append({'text': clean_text, 'time': current_time})
-
-            print(f"✅ [طلب زبون حقيقي مقبول]: {clean_text[:30]}...", flush=True)
-
+        if is_valid:
+            print(f"✅ [تم قبول الطلب]: {clean_text[:30]}", flush=True)
+            
             buttons = []
-            row = []
+            if message.from_user and message.from_user.username:
+                buttons.append([InlineKeyboardButton("💬 فتح المحادثة", url=f"https://t.me/{message.from_user.username}")])
             
-            if message.from_user:
-                if message.from_user.username:
-                    user_url = f"https://t.me/{message.from_user.username}"
-                    user_label = f"💬 فتح المحادثة (@{message.from_user.username})"
-                else:
-                    user_url = f"tg://openmessage?user_id={message.from_user.id}"
-                    user_label = f"💬 فتح المحادثة ({message.from_user.first_name or 'المستخدم'})"
-                row.append(InlineKeyboardButton(user_label, url=user_url))
-
-            if message.link:
-                row.append(InlineKeyboardButton("📩 الرسالة الأصلية", url=message.link))
-            
-            if row:
-                buttons.append(row)
-                
             reply_markup = InlineKeyboardMarkup(buttons) if buttons else None
 
             for user in TARGET_USERS:
-                sent = False
                 if bot:
                     try:
-                        await bot.send_message(
-                            chat_id=user,
-                            text=clean_text,
-                            reply_markup=reply_markup,
-                            disable_web_page_preview=True
-                        )
-                        sent = True
+                        await bot.send_message(chat_id=user, text=clean_text, reply_markup=reply_markup)
+                        continue
                     except Exception:
                         pass
-
-                if not sent:
-                    try:
-                        await userbot.send_message(
-                            chat_id=user,
-                            text=clean_text,
-                            reply_markup=reply_markup,
-                            disable_web_page_preview=True
-                        )
-                    except Exception:
-                        pass
+                await userbot.send_message(chat_id=user, text=clean_text, reply_markup=reply_markup)
     except Exception as e:
-        print(f"⚠️ خطأ في معالجة الرسالة: {e}", flush=True)
-
-# =========================================================
-# TARGETED GROUP HISTORY SCANNER (Safe Polling)
-# =========================================================
-
-async def direct_chat_history_scanner(userbot: Client, bot: Client):
-    await asyncio.sleep(3)
-    while True:
-        try:
-            async for dialog in userbot.get_dialogs(limit=80):
-                if dialog.chat and dialog.chat.type in [ChatType.GROUP, ChatType.SUPERGROUP]:
-                    KNOWN_CHAT_IDS.add(dialog.chat.id)
-            
-            if KNOWN_CHAT_IDS:
-                for chat_id in list(KNOWN_CHAT_IDS):
-                    try:
-                        async for msg in userbot.get_chat_history(chat_id=chat_id, limit=2):
-                            asyncio.create_task(process_live_message(userbot, bot, msg))
-                    except Exception:
-                        pass
-                    await asyncio.sleep(0.5)
-            
-            await asyncio.sleep(5.0)
-        except Exception as e:
-            print(f"⚠️ [Scanner Error]: {e}", flush=True)
-            await asyncio.sleep(5.0)
+        print(f"Error: {e}", flush=True)
 
 # =========================================================
 # MAIN ENTRYPOINT
@@ -293,14 +157,11 @@ async def main():
             pass
 
     @userbot.on_message()
-    async def global_live_listener(client: Client, message: Message):
-        asyncio.create_task(process_live_message(client, bot, message))
+    async def listener(client: Client, message: Message):
+        asyncio.create_task(process_message(client, bot, message))
 
     await userbot.start()
-    print("🚀 تم تشغيل النظام بنجاح مع نموذج Gemini Flash للسرعة الفائقة!", flush=True)
-
-    asyncio.create_task(direct_chat_history_scanner(userbot, bot))
-
+    print("🚀 البوت يعمل الآن بنجاح تام!", flush=True)
     await asyncio.Future()
 
 if __name__ == "__main__":
