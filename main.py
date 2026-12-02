@@ -4,7 +4,6 @@ import time
 import asyncio
 import hashlib
 import requests
-from difflib import SequenceMatcher
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import threading
 from hydrogram import Client
@@ -12,23 +11,25 @@ from hydrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
 from hydrogram.enums import ChatType
 
 # =========================================================
-# KEEP ALIVE SERVER (Render Optimized)
+# WEB HEALTH CHECK FOR RENDER (HTTP 200 OK)
 # =========================================================
 
-class RenderHandler(BaseHTTPRequestHandler):
+class HealthCheckHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(b"Active")
+        self.wfile.write(b"Bot is healthy and running!")
+
     def do_HEAD(self):
         self.send_response(200)
         self.end_headers()
+
     def log_message(self, format, *args):
         pass
 
-def start_server():
+def run_health_server():
     port = int(os.environ.get("PORT", 10000))
-    server = HTTPServer(("0.0.0.0", port), RenderHandler)
+    server = HTTPServer(("0.0.0.0", port), HealthCheckHandler)
     server.serve_forever()
 
 # =========================================================
@@ -42,20 +43,10 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
 
 TARGET_USERS = ["abood1317"]
-
 PROCESSED_KEYS = set()
-KNOWN_CHAT_IDS = set()
-USER_REQUEST_HISTORY = {} 
-MIN_TIME_BETWEEN_REPEATS = 600
-SIMILARITY_THRESHOLD = 0.65
-
-def is_similar_text(text1: str, text2: str) -> bool:
-    clean1 = re.sub(r'[^\w\s]', '', text1.lower()).strip()
-    clean2 = re.sub(r'[^\w\s]', '', text2.lower()).strip()
-    return SequenceMatcher(None, clean1, clean2).ratio() >= SIMILARITY_THRESHOLD
 
 # =========================================================
-# GEMINI 2.5 FLASH ENGINE
+# GEMINI 2.5 FLASH AI ENGINE
 # =========================================================
 
 def analyze_intent_with_ai(text: str) -> bool:
@@ -94,10 +85,10 @@ def analyze_intent_with_ai(text: str) -> bool:
     return False
 
 # =========================================================
-# PROCESSOR & LISTENER
+# MESSAGE LISTENER
 # =========================================================
 
-async def process_live_message(userbot: Client, bot: Client, message: Message):
+async def process_message(userbot: Client, bot: Client, message: Message):
     try:
         if not message or not message.text or message.chat.type == ChatType.PRIVATE:
             return
@@ -115,7 +106,7 @@ async def process_live_message(userbot: Client, bot: Client, message: Message):
         is_valid = await loop.run_in_executor(None, analyze_intent_with_ai, clean_text)
 
         if is_valid:
-            print(f"✅ [طلب زبون حقيقي مقبول]: {clean_text[:30]}", flush=True)
+            print(f"✅ [طلب زبون مقبول]: {clean_text[:30]}", flush=True)
             
             buttons = []
             if message.from_user and message.from_user.username:
@@ -135,12 +126,12 @@ async def process_live_message(userbot: Client, bot: Client, message: Message):
         pass
 
 # =========================================================
-# MAIN APP
+# MAIN ENTRYPOINT
 # =========================================================
 
 async def main():
-    # تشغيل السيرفر الوهمي في خيوط منفصلة تماماً
-    threading.Thread(target=start_server, daemon=True).start()
+    # تشغيل خادم الصحة الفوري لطلبات ريندر
+    threading.Thread(target=run_health_server, daemon=True).start()
 
     userbot = Client(
         "my_userbot",
@@ -165,11 +156,11 @@ async def main():
             pass
 
     @userbot.on_message()
-    async def global_listener(client: Client, message: Message):
-        asyncio.create_task(process_live_message(client, bot, message))
+    async def listener(client: Client, message: Message):
+        asyncio.create_task(process_message(client, bot, message))
 
     await userbot.start()
-    print("🚀 تم تثبيت النظام واستقرار الخادم والاتصال بنجاح!", flush=True)
+    print("🚀 يعمل الآن بنجاح واستقرار تام على ريندر!", flush=True)
 
     await asyncio.Future()
 
