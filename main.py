@@ -12,23 +12,23 @@ from hydrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
 from hydrogram.enums import ChatType
 
 # =========================================================
-# KEEP ALIVE SERVER 24/7
+# KEEP ALIVE SERVER (Render Compatible)
 # =========================================================
 
-class DummyServer(BaseHTTPRequestHandler):
+class DummyHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
-        self.send_header("Content-type", "text/plain; charset=utf-8")
         self.end_headers()
-        self.wfile.write(b"Barq Pure AI Supreme Engine Active!")
-
+        self.wfile.write(b"OK")
     def do_HEAD(self):
         self.send_response(200)
         self.end_headers()
+    def log_message(self, format, *args):
+        return  # لمنع زحمة السجلات
 
 def run_dummy_server():
     port = int(os.environ.get("PORT", 10000))
-    server = HTTPServer(("0.0.0.0", port), DummyServer)
+    server = HTTPServer(("0.0.0.0", port), DummyHandler)
     server.serve_forever()
 
 # =========================================================
@@ -62,7 +62,7 @@ def is_similar_text(text1: str, text2: str) -> bool:
     return ratio >= SIMILARITY_THRESHOLD
 
 # =========================================================
-# PURE AI SUPREME ENGINE (Gemini Flash عبر OpenRouter)
+# PURE AI SUPREME ENGINE (Gemini 2.5 Flash)
 # =========================================================
 
 def analyze_intent_with_ai(text: str) -> bool:
@@ -74,14 +74,12 @@ def analyze_intent_with_ai(text: str) -> bool:
     if not re.search(r'[\u0600-\u06FFa-zA-Z]', clean):
         return False
 
-    # استبعاد التحيات البحتة القصيرة
     if clean.lower() in ["سلام", "السلام عليكم", "مرحبا", "هلا", "صباح الخير", "مساء الخير", "الو"]:
         return False
 
     if not OPENROUTER_API_KEY:
         return False
 
-    # 🧠 توجيه ذكي وشامل للذكاء الاصطناعي ليفهم كل شيء بوعي مطلق
     prompt = f"""أنت عقل ذكاء اصطناعي خارق وواعي تماماً، ومختص حصرياً بتحليل نية الرسائل في قروبات التوصيل والمشاوير والمناديب بمنطقة جازان بالمملكة العربية السعودية.
 
 مهمتك الجوهرية هي قراءة الرسالة التالية وتحديد هدف الكاتب بدقة مطلقة:
@@ -110,7 +108,7 @@ def analyze_intent_with_ai(text: str) -> bool:
 
     try:
         payload = {
-            "model": "google/gemini-2.5-flash",  # نموذج جميناي فلاش السريع عبر OpenRouter
+            "model": "google/gemini-2.5-flash",
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0,
             "max_tokens": 2
@@ -118,10 +116,10 @@ def analyze_intent_with_ai(text: str) -> bool:
         res = requests.post(url, headers=headers, json=payload, timeout=10)
         if res.status_code == 200:
             answer = res.json()['choices'][0]['message']['content'].strip().upper()
-            print(f"🧠 [Gemini Flash Engine]: '{clean[:35]}...' -> {answer}", flush=True)
+            print(f"🧠 [Gemini Flash]: '{clean[:30]}...' -> {answer}", flush=True)
             return "YES" in answer
     except Exception as e:
-        print(f"⚠️ خطأ في الاتصال بالذكاء الاصطناعي (Gemini): {e}", flush=True)
+        print(f"⚠️ خطأ AI: {e}", flush=True)
 
     return False
 
@@ -186,7 +184,7 @@ async def process_live_message(userbot: Client, bot: Client, message: Message):
                     USER_REQUEST_HISTORY[user_id] = []
                 USER_REQUEST_HISTORY[user_id].append({'text': clean_text, 'time': current_time})
 
-            print(f"✅ [طلب زبون حقيقي مقبول]: {clean_text[:30]}...", flush=True)
+            print(f"✅ [طلب زبون مقبول]: {clean_text[:30]}...", flush=True)
 
             buttons = []
             row = []
@@ -236,35 +234,36 @@ async def process_live_message(userbot: Client, bot: Client, message: Message):
         pass
 
 # =========================================================
-# TARGETED GROUP HISTORY SCANNER (Safe Polling)
+# SCANNER
 # =========================================================
 
 async def direct_chat_history_scanner(userbot: Client, bot: Client):
-    await asyncio.sleep(2)
-    
-    try:
-        async for dialog in userbot.get_dialogs(limit=50):
-            if dialog.chat and dialog.chat.type in [ChatType.GROUP, ChatType.SUPERGROUP]:
-                KNOWN_CHAT_IDS.add(dialog.chat.id)
-    except Exception:
-        pass
-
+    await asyncio.sleep(5)
     while True:
-        if KNOWN_CHAT_IDS:
-            for chat_id in list(KNOWN_CHAT_IDS):
-                try:
-                    async for msg in userbot.get_chat_history(chat_id=chat_id, limit=2):
-                        asyncio.create_task(process_live_message(userbot, bot, msg))
-                except Exception:
-                    continue
-                await asyncio.sleep(0.5)
-        await asyncio.sleep(2.0)
+        try:
+            async for dialog in userbot.get_dialogs(limit=50):
+                if dialog.chat and dialog.chat.type in [ChatType.GROUP, ChatType.SUPERGROUP]:
+                    KNOWN_CHAT_IDS.add(dialog.chat.id)
+            
+            if KNOWN_CHAT_IDS:
+                for chat_id in list(KNOWN_CHAT_IDS):
+                    try:
+                        async for msg in userbot.get_chat_history(chat_id=chat_id, limit=1):
+                            asyncio.create_task(process_live_message(userbot, bot, msg))
+                    except Exception:
+                        pass
+                    await asyncio.sleep(0.5)
+            
+            await asyncio.sleep(10.0)
+        except Exception:
+            await asyncio.sleep(5.0)
 
 # =========================================================
-# MAIN ENTRYPOINT
+# MAIN
 # =========================================================
 
 async def main():
+    # تشغيل السيرفر في الخلفية بشكل صامت تماماً لتجنب إعادة الإقلاع
     threading.Thread(target=run_dummy_server, daemon=True).start()
 
     userbot = Client(
@@ -294,7 +293,7 @@ async def main():
         asyncio.create_task(process_live_message(client, bot, message))
 
     await userbot.start()
-    print("🚀 تم تشغيل النظام بنجاح مع نموذج Gemini Flash للسرعة الفائقة!", flush=True)
+    print("🚀 تم تشغيل البوت واستقرار الخادم بنجاح!", flush=True)
 
     asyncio.create_task(direct_chat_history_scanner(userbot, bot))
 
